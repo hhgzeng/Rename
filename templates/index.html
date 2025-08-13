@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenRename - 批量重命名工具</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root{ color-scheme: light; }
+      html,body{ -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol",sans-serif; }
+      ::selection{ background: rgba(99,102,241,.18); }
+      .btn{ transition: background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .06s ease; }
+      .btn:active{ transform: translateY(0.5px) scale(0.99); }
+      .focus-ring{ outline: none; }
+      .focus-ring:focus-visible{ box-shadow: 0 0 0 2px rgba(99,102,241,.55); }
+      .progress-bar>div{ transition: width .22s ease; }
+      /* Skeleton shimmer */
+      .skeleton{ position:relative; overflow:hidden; background-color: #eef2ff; }
+      .skeleton::after{ content:""; position:absolute; inset:0; transform:translateX(-100%);
+        background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 100%);
+        animation: shimmer 1.25s infinite; }
+      @keyframes shimmer{ 100%{ transform: translateX(100%);} }
+      /* Badges */
+      .badge{ display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:12px; line-height:1; }
+      .badge-neutral{ background:#f3f4f6; color:#4b5563; }
+      .badge-warn{ background:#fef3c7; color:#b45309; }
+      .badge-success{ background:#d1fae5; color:#065f46; }
+      .badge-error{ background:#fee2e2; color:#b91c1c; }
+      /* Row appear */
+      .row-appear{ opacity:0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease; }
+      .row-appear.row-in{ opacity:1; transform: translateY(0); }
+      /* Page transition */
+      .page-content{ opacity: 1; transform: translateX(0); transition: opacity .25s ease, transform .25s ease; }
+      .page-content.page-hiding{ opacity: 0; transform: translateX(-10px); }
+      .page-content.page-entering{ opacity: 0; transform: translateX(10px); }
+      /* Loading state */
+      .loading-overlay{ position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.8); backdrop-filter: blur(2px); z-index: 100; display: flex; align-items: center; justify-content: center; }
+      .spinner{ width: 32px; height: 32px; border: 3px solid #f3f4f6; border-top: 3px solid #6366f1; border-radius: 50%; animation: spin 1s linear infinite; }
+      @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      /* Hide elements */
+      .hidden{ display: none !important; }
+      /* Mobile menu */
+      @media (max-width: 768px) {
+        .sidebar { transform: translateX(-100%); transition: transform 0.3s ease; }
+        .sidebar.open { transform: translateX(0); }
+        .sidebar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; }
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 text-gray-900">
+    <!-- Loading overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+    </div>
+
+    <!-- Mobile menu overlay -->
+    <div id="sidebarOverlay" class="sidebar-overlay hidden md:hidden"></div>
+    
+    <div class="min-h-screen flex">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="sidebar fixed md:static inset-y-0 left-0 z-50 md:z-auto flex flex-col w-56 shrink-0 border-r bg-white">
+        <div class="px-4 py-4 text-lg font-semibold">OpenRename</div>
+        <nav class="px-2 pb-4 space-y-1" id="navMenu">
+          <a href="#/rename" data-page="rename" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            <span>重命名</span>
+          </a>
+          <a href="#/manage" data-page="manage" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+            <span>后缀管理</span>
+          </a>
+          <a href="#/settings" data-page="settings" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14,12.94a7.43,7.43,0,0,0,.05-.94,7.43,7.43,0,0,0-.05-.94l2.11-1.65a.5.5,0,0,0,.12-.64l-2-3.46a.5.5,0,0,0-.6-.22l-2.49,1a7.28,7.28,0,0,0-1.63-.94l-.38-2.65A.5.5,0,0,0,13.71,2H10.29a.5.5,0,0,0-.49.41L9.42,5.06a7.28,7.28,0,0,0-1.63.94l-2.49-1a.5.5,0,0,0-.6.22l-2,3.46a.5.5,0,0,0,.12.64L4.94,11.06a7.43,7.43,0,0,0-.05.94,7.43,7.43,0,0,0-.05.94L2.83,14.59a.5.5,0,0,0-.12.64l2,3.46a.5.5,0,0,0,.6.22l2.49-1a7.28,7.28,0,0,0,1.63.94l.38,2.65a.5.5,0,0,0,.49.41h3.42a.5.5,0,0,0,.49-.41l.38-2.65a7.28,7.28,0,0,0,1.63-.94l2.49,1a.5.5,0,0,0,.6-.22l2-3.46a.5.5,0,0,0-.12-.64ZM12,15.5A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/></svg>
+            <span>设置</span>
+          </a>
+          <a href="#/history" data-page="history" class="nav-link flex items-center gap-2 px-3 py-2 rounded-lg transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L16 9h5V4l-1.64 1.64A8.96 8.96 0 0 0 13 3Zm-1 5h2v5h-5V11h3V8Z"/></svg>
+            <span>历史任务</span>
+          </a>
+        </nav>
+      </aside>
+
+      <!-- Main content area -->
+      <main class="flex-1 md:ml-0">
+        <!-- Mobile menu button -->
+        <div class="md:hidden bg-white border-b px-4 py-3 flex items-center justify-between">
+          <h1 class="text-lg font-semibold">OpenRename</h1>
+          <button id="mobileMenuBtn" class="p-2 rounded-lg hover:bg-gray-100">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
+            </svg>
+          </button>
+        </div>
+        <div id="pageContainer" class="page-content">
+          <!-- Page content will be loaded here -->
+        </div>
+      </main>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toastRoot" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <!-- SPA Router and Components -->
+    <script>
+      // Router system
+      class Router {
+        constructor() {
+          this.routes = new Map();
+          this.currentPage = null;
+          this.loadingOverlay = document.getElementById('loadingOverlay');
+          this.pageContainer = document.getElementById('pageContainer');
+          this.setupEventListeners();
+        }
+
+        // Register a route
+        addRoute(path, handler) {
+          this.routes.set(path, handler);
+        }
+
+        // Setup navigation event listeners
+        setupEventListeners() {
+          // Handle hash changes
+          window.addEventListener('hashchange', () => this.handleRoute());
+          
+          // Handle navigation clicks
+          document.addEventListener('click', (e) => {
+            const link = e.target.closest('a[href^="#/"]');
+            if (link) {
+              e.preventDefault();
+              const href = link.getAttribute('href');
+              if (href) {
+                window.location.hash = href;
+              }
+            }
+          });
+
+          // Handle browser back/forward
+          window.addEventListener('popstate', () => this.handleRoute());
+        }
+
+        // Navigate to a route
+        navigate(path) {
+          window.location.hash = '#' + path;
+        }
+
+        // Handle route changes
+        async handleRoute() {
+          const hash = window.location.hash.slice(1) || '/rename';
+          const path = hash.startsWith('/') ? hash : '/' + hash;
+          
+          // Update active nav
+          this.updateActiveNav(path);
+          
+          if (this.routes.has(path)) {
+            await this.loadPage(path);
+          } else {
+            // Default to rename page
+            this.navigate('/rename');
+          }
+        }
+
+        // Update active navigation
+        updateActiveNav(path) {
+          const navLinks = document.querySelectorAll('.nav-link');
+          navLinks.forEach(link => {
+            link.classList.remove('bg-indigo-600', 'text-white');
+            link.classList.add('hover:bg-gray-100');
+          });
+
+          const activeLink = document.querySelector(`[href="#${path}"]`);
+          if (activeLink) {
+            activeLink.classList.remove('hover:bg-gray-100');
+            activeLink.classList.add('bg-indigo-600', 'text-white');
+          }
+        }
+
+        // Load page with transition
+        async loadPage(path) {
+          if (this.currentPage === path) return;
+
+          try {
+            // Show loading
+            this.showLoading();
+            
+            // Start hiding current page
+            this.pageContainer.classList.add('page-hiding');
+            
+            // Wait for hide animation
+            await new Promise(resolve => setTimeout(resolve, 150));
+            
+            // Load new page content
+            const handler = this.routes.get(path);
+            if (handler) {
+              await handler();
+            }
+            
+            // Show new page
+            this.pageContainer.classList.remove('page-hiding');
+            this.pageContainer.classList.add('page-entering');
+            
+            // Wait a frame then remove entering class
+            requestAnimationFrame(() => {
+              this.pageContainer.classList.remove('page-entering');
+            });
+            
+            this.currentPage = path;
+          } catch (error) {
+            console.error('Failed to load page:', error);
+            notify('页面加载失败: ' + error.message, 'error');
+          } finally {
+            // Hide loading
+            this.hideLoading();
+          }
+        }
+
+        showLoading() {
+          this.loadingOverlay?.classList.remove('hidden');
+        }
+
+        hideLoading() {
+          this.loadingOverlay?.classList.add('hidden');
+        }
+      }
+
+      // Notification system
+      function notify(message, type = 'info', duration = 2000) {
+        const rootId = 'toastRoot';
+        let root = document.getElementById(rootId);
+        if (!root) {
+          root = document.createElement('div');
+          root.id = rootId;
+          root.className = 'fixed top-4 right-4 z-50 space-y-2';
+          document.body.appendChild(root);
+        }
+        
+        const colors = {
+          info: 'bg-gray-900 text-white',
+          success: 'bg-emerald-600 text-white',
+          warn: 'bg-amber-500 text-white',
+          error: 'bg-rose-600 text-white'
+        };
+        
+        const div = document.createElement('div');
+        div.className = `px-3 py-2 rounded-lg shadow transition-all duration-300 ${colors[type] || colors.info}`;
+        div.textContent = String(message || '');
+        div.style.opacity = '0';
+        div.style.transform = 'translateX(20px)';
+        
+        root.appendChild(div);
+        
+        // Animate in
+        requestAnimationFrame(() => {
+          div.style.opacity = '1';
+          div.style.transform = 'translateX(0)';
+        });
+        
+        // Animate out and remove
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transform = 'translateX(20px)';
+          setTimeout(() => div.remove(), 300);
+        }, duration);
+      }
+
+      // Initialize router
+      const router = new Router();
+
+      // Global utilities that components will need
+      window.router = router;
+      window.notify = notify;
+    </script>
+
+    <!-- Load page components -->
+    <script src="/static/js/components/rename.js"></script>
+    <script src="/static/js/components/manage.js"></script>
+    <script src="/static/js/components/settings.js"></script>
+    <script src="/static/js/components/history.js"></script>
+
+    <!-- Initialize app -->
+    <script>
+      // Mobile menu handling
+      function initializeMobileMenu() {
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+        
+        function openSidebar() {
+          sidebar?.classList.add('open');
+          sidebarOverlay?.classList.remove('hidden');
+        }
+        
+        function closeSidebar() {
+          sidebar?.classList.remove('open');
+          sidebarOverlay?.classList.add('hidden');
+        }
+        
+        // Toggle sidebar when mobile menu button is clicked
+        mobileMenuBtn?.addEventListener('click', () => {
+          if (sidebar?.classList.contains('open')) {
+            closeSidebar();
+          } else {
+            openSidebar();
+          }
+        });
+        
+        // Close sidebar when overlay is clicked
+        sidebarOverlay?.addEventListener('click', closeSidebar);
+        
+        // Close sidebar when navigation links are clicked on mobile
+        document.querySelectorAll('.nav-link').forEach(link => {
+          link.addEventListener('click', () => {
+            if (window.innerWidth < 768) {
+              closeSidebar();
+            }
+          });
+        });
+        
+        // Close sidebar when window is resized to desktop
+        window.addEventListener('resize', () => {
+          if (window.innerWidth >= 768) {
+            closeSidebar();
+          }
+        });
+      }
+
+      // Initialize the application
+      document.addEventListener('DOMContentLoaded', () => {
+        // Initialize mobile menu
+        initializeMobileMenu();
+        
+        // Handle initial route
+        router.handleRoute();
+      });
+    </script>
+  </body>
+</html>

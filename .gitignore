@@ -1,0 +1,64 @@
+# ----- OS / 编辑器 -----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.log
+logs/
+
+# ----- Python 缓存与构建产物 -----
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 分发/打包
+build/
+dist/
+downloads/
+wheels/
+*.egg-info/
+.eggs/
+*.egg
+MANIFEST
+
+# venv / 环境文件
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.env
+.env.*
+
+# 测试/覆盖率/类型检查缓存
+.pytest_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.nox/
+.cache/
+
+# 静态资源构建（如有前端构建时）
+node_modules/
+npm-debug.log*
+yarn-error.log*
+static/dist/
+
+# 平台/工具杂项
+.DS_Store?
+Icon\r
+._*
+
+# 临时目录
+tmp/
+temp/
+__pypackages__/
+
+# 本地运行态配置（包含允许后缀、命名样式等，建议不提交到仓库）
+config.json
+

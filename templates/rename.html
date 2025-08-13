@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>批量重命名 - TMDB 风格</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root{ color-scheme: light; }
+      html,body{ -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol",sans-serif; }
+      ::selection{ background: rgba(99,102,241,.18); }
+      .btn{ transition: background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .06s ease; }
+      .btn:active{ transform: translateY(0.5px) scale(0.99); }
+      .focus-ring{ outline: none; }
+      .focus-ring:focus-visible{ box-shadow: 0 0 0 2px rgba(99,102,241,.55); }
+      .progress-bar>div{ transition: width .22s ease; }
+      /* Skeleton shimmer */
+      .skeleton{ position:relative; overflow:hidden; background-color: #eef2ff; }
+      .skeleton::after{ content:""; position:absolute; inset:0; transform:translateX(-100%);
+        background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 100%);
+        animation: shimmer 1.25s infinite; }
+      @keyframes shimmer{ 100%{ transform: translateX(100%);} }
+      /* Badges */
+      .badge{ display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:12px; line-height:1; }
+      .badge-neutral{ background:#f3f4f6; color:#4b5563; }
+      .badge-warn{ background:#fef3c7; color:#b45309; }
+      .badge-success{ background:#d1fae5; color:#065f46; }
+      .badge-error{ background:#fee2e2; color:#b91c1c; }
+      /* Row appear */
+      .row-appear{ opacity:0; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease; }
+      .row-appear.row-in{ opacity:1; transform: translateY(0); }
+    </style>
+  </head>
+  <body class="bg-gray-50 text-gray-900">
+    <div class="min-h-screen flex">
+      <aside class="hidden md:flex md:flex-col w-56 shrink-0 border-r bg-white">
+        <div class="px-4 py-4 text-lg font-semibold">OpenRename</div>
+        <nav class="px-2 pb-4 space-y-1">
+          <a href="/rename" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            <span>重命名</span>
+          </a>
+          <a href="/manage" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+            <span>后缀管理</span>
+          </a>
+          <a href="/settings" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14,12.94a7.43,7.43,0,0,0,.05-.94,7.43,7.43,0,0,0-.05-.94l2.11-1.65a.5.5,0,0,0,.12-.64l-2-3.46a.5.5,0,0,0-.6-.22l-2.49,1a7.28,7.28,0,0,0-1.63-.94l-.38-2.65A.5.5,0,0,0,13.71,2H10.29a.5.5,0,0,0-.49.41L9.42,5.06a7.28,7.28,0,0,0-1.63.94l-2.49-1a.5.5,0,0,0-.6.22l-2,3.46a.5.5,0,0,0,.12.64L4.94,11.06a7.43,7.43,0,0,0-.05.94,7.43,7.43,0,0,0,.05.94L2.83,14.59a.5.5,0,0,0-.12.64l2,3.46a.5.5,0,0,0,.6.22l2.49-1a7.28,7.28,0,0,0,1.63.94l.38,2.65a.5.5,0,0,0,.49.41h3.42a.5.5,0,0,0,.49-.41l.38-2.65a7.28,7.28,0,0,0,1.63-.94l2.49,1a.5.5,0,0,0,.6-.22l2-3.46a.5.5,0,0,0-.12-.64ZM12,15.5A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/></svg>
+            <span>设置</span>
+          </a>
+          <a href="/history" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L16 9h5V4l-1.64 1.64A8.96 8.96 0 0 0 13 3Zm-1 5h2v5h-5V11h3V8Z"/></svg>
+            <span>历史任务</span>
+          </a>
+        </nav>
+      </aside>
+      <main class="flex-1">
+        <div class="py-8 px-6">
+      <h1 class="text-2xl font-bold mb-6 text-center">批量重命名（TMDB 风格）</h1>
+
+      <!-- 第一行：来源选择（整行展示） -->
+      <div class="mb-6">
+        <div class="">
+          <h2 class="text-lg font-semibold text-gray-900">来源选择（支持文件与文件夹，多选）</h2>
+          <div class="mt-4">
+            <div class="flex flex-wrap gap-3">
+              <button id="btnChooseDir" class="inline-flex items-center px-5 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-base">选择文件夹</button>
+              <button id="btnChooseFiles" class="inline-flex items-center px-5 py-2.5 rounded-lg bg-indigo-600/90 text-white hover:bg-indigo-700 text-base">选择文件</button>
+              <button id="btnClearSources" class="inline-flex items-center px-4 py-2.5 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 border">清空</button>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-3">
+              <div>
+                <label class="block text-base font-medium text-gray-700">手动添加路径</label>
+                <div class="mt-2 flex items-center gap-2">
+                  <input id="manualPath" type="text" placeholder="粘贴文件或文件夹路径后点击添加" class="flex-1 rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-4" />
+                  <button id="btnAddPath" class="inline-flex items-center px-4 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">添加</button>
+                </div>
+              </div>
+            </div>
+
+            <p id="extHint" class="mt-3 text-sm text-gray-600"></p>
+            <div class="mt-3" id="sourcesWrap">
+              <div class="text-sm text-gray-700 mb-2">已选来源：</div>
+              <div id="sourcesList" class="rounded-lg border border-gray-200 bg-white divide-y"></div>
+            </div>
+            <p class="mt-2 text-xs text-gray-400">说明：可多次点击“选择文件/文件夹”追加，或粘贴路径后点“添加”。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第二行：剧名与季设置（整行展示） -->
+      <div class="mb-6">
+        <div class="">
+          <h2 class="text-lg font-semibold text-gray-900">剧名与季设置</h2>
+          <div class="mt-4 grid grid-cols-1 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-base font-medium text-gray-700">剧名</label>
+                <input id="showName" type="text" placeholder="例如：斗破" class="mt-2 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-4" />
+              </div>
+              <div>
+                <label class="block text-base font-medium text-gray-700">季数模式</label>
+                <select id="seasonMode" class="mt-2 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-3">
+                  <option value="auto" selected>自动（优先文件）</option>
+                  <option value="fixed">固定（强制使用）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-base font-medium text-gray-700">季数</label>
+                <input id="seasonNumber" type="number" value="1" min="1" class="mt-2 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-4" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-base font-medium text-gray-700">命名风格</label>
+                <select id="styleKey" class="mt-2 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-3"></select>
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-base font-medium text-gray-700">自定义模板</label>
+                <input id="customTemplate" type="text" placeholder="{show} - S{season:02d}E{episode:03d}{ext}" class="mt-2 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-base h-11 px-4" />
+                <p class="text-xs text-gray-500 mt-1">占位符：{show}、{season}、{episode}、{ext}；支持格式化如 {season:02d}、{episode:03d}</p>
+              </div>
+            </div>
+            <p id="detectedSeasons" class="text-sm text-gray-500"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="">
+        <div class="px-0 py-3 border-b supports-[backdrop-filter]:sticky supports-[backdrop-filter]:top-0 supports-[backdrop-filter]:z-20">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold">重命名预览</h2>
+            <div class="flex items-center gap-2">
+              <span id="refreshHint" class="text-xs text-gray-500"></span>
+              <button id="btnRefresh" class="btn focus-ring inline-flex items-center px-4 py-2 rounded-lg bg-gray-800 text-white hover:bg-black text-sm" aria-label="刷新预览">刷新预览</button>
+              
+              <button id="btnRename" class="btn focus-ring hidden inline-flex items-center px-5 py-2.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-base shadow-sm">执行重命名</button>
+            </div>
+          </div>
+        </div>
+        <div id="progressHost" class="mt-2"></div>
+        <div class="p-0 overflow-x-auto mt-2">
+          <table class="min-w-full text-base">
+            <thead class="bg-gray-100 sticky top-0 z-10">
+              <tr>
+                <th class="text-left px-6 py-4 font-medium text-gray-700">原文件名 / 所在目录</th>
+                <th class="text-left px-6 py-4 font-medium text-gray-700">新文件名</th>
+                <th class="text-left px-6 py-4 font-medium text-gray-700">季</th>
+                <th class="text-left px-6 py-4 font-medium text-gray-700">状态</th>
+              </tr>
+            </thead>
+            <tbody id="tbody" class="divide-y">
+              <tr>
+                <td colspan="4" class="px-6 py-12 text-center text-gray-400">准备就绪，点击上方“预览”查看重命名计划</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <footer class="text-center text-xs text-gray-400 mt-8">本地运行，仅在你的电脑上生效</footer>
+    </div>
+      </main>
+    </div>
+
+    
+
+    <script>
+      // 轻量通知（替代系统 alert）
+      function notify(message, type = 'info', duration = 2000){
+        const rootId = 'toastRoot'
+        let root = document.getElementById(rootId)
+        if(!root){
+          root = document.createElement('div')
+          root.id = rootId
+          root.className = 'fixed top-4 right-4 z-50 space-y-2'
+          document.body.appendChild(root)
+        }
+        const colors = {
+          info: 'bg-gray-900 text-white',
+          success: 'bg-emerald-600 text-white',
+          warn: 'bg-amber-500 text-white',
+          error: 'bg-rose-600 text-white'
+        }
+        const div = document.createElement('div')
+        div.className = `px-3 py-2 rounded-lg shadow ${colors[type]||colors.info}`
+        div.textContent = String(message || '')
+        root.appendChild(div)
+        setTimeout(()=>{
+          div.style.opacity = '0'
+          div.style.transform = 'translateY(-6px)'
+          setTimeout(()=>div.remove(), 300)
+        }, duration)
+      }
+      // 防抖调度
+      function getDebounce(){
+        const v = Number(localStorage.getItem('openrename_debounce_ms') || '300')
+        return isNaN(v) ? 300 : Math.min(1000, Math.max(100, v))
+      }
+      function schedulePreview(delay){
+        const useDelay = typeof delay === 'number' ? delay : getDebounce()
+        if(window.__preview_timer) clearTimeout(window.__preview_timer)
+        if (window.refreshHint) window.refreshHint.textContent = '即将刷新…'
+        window.__preview_timer = setTimeout(()=>{ try{ refreshPreview() }catch(e){}; setTimeout(()=>{ if(window.refreshHint) window.refreshHint.textContent = '' }, 600) }, useDelay)
+      }
+      const $ = (s) => document.querySelector(s)
+      const folderPath = $('#folderPath')
+      const showName = $('#showName')
+      const seasonNumber = $('#seasonNumber')
+      const seasonMode = $('#seasonMode')
+      const btnChooseDir = $('#btnChooseDir')
+      const btnChooseFiles = $('#btnChooseFiles')
+      const btnClearSources = $('#btnClearSources')
+      const manualPath = $('#manualPath')
+      const btnAddPath = $('#btnAddPath')
+      const btnRename = $('#btnRename')
+      const btnRefresh = $('#btnRefresh')
+      window.refreshHint = document.querySelector('#refreshHint')
+      const tbody = $('#tbody')
+      const folderInfo = $('#folderInfo')
+      const detectedSeasons = $('#detectedSeasons')
+      const extHint = $('#extHint')
+      const sourcesList = document.getElementById('sourcesList')
+      const styleKey = document.getElementById('styleKey')
+      const customTemplate = document.getElementById('customTemplate')
+      let currentJobId = null
+      let sources = []
+
+      // --- 本地状态持久化（跨页/刷新保留进度）---
+      const LS_KEY = 'openrename_state_v1'
+      function saveState(extra = {}){
+        try{
+          const state = {
+            sources,
+            folderPath: folderPath ? folderPath.value.trim() : '',
+            showName: showName ? showName.value.trim() : '',
+            seasonNumber: Number(seasonNumber?.value || 1),
+            seasonMode: seasonMode?.value || 'auto',
+            styleKey: styleKey?.value || '',
+            customTemplate: customTemplate?.value || '',
+            jobId: currentJobId,
+            ...extra
+          }
+          localStorage.setItem(LS_KEY, JSON.stringify(state))
+          if(styleKey?.value){ localStorage.setItem('openrename_last_style_key', styleKey.value) }
+        }catch(e){ /* ignore */ }
+      }
+      function loadState(){
+        try{
+          const raw = localStorage.getItem(LS_KEY)
+          if(!raw) return
+          const s = JSON.parse(raw)
+          if(Array.isArray(s.sources)) sources = s.sources
+          if(folderPath && typeof s.folderPath === 'string') folderPath.value = s.folderPath
+          if(showName && typeof s.showName === 'string') showName.value = s.showName
+          if(seasonNumber && s.seasonNumber) seasonNumber.value = s.seasonNumber
+          if(seasonMode && s.seasonMode) seasonMode.value = s.seasonMode
+          if(styleKey && s.styleKey) styleKey.value = s.styleKey
+          if(customTemplate && typeof s.customTemplate === 'string') customTemplate.value = s.customTemplate
+          const shouldResume = localStorage.getItem('openrename_auto_resume') === '1'
+          if(shouldResume && s.jobId){ currentJobId = s.jobId; setTimeout(()=>pollJob(currentJobId), 120) }
+          renderSources()
+        }catch(e){ /* ignore */ }
+      }
+
+      function refreshSeasonInputState() {
+        if (seasonMode.value === 'fixed') {
+          seasonNumber.removeAttribute('disabled')
+        } else {
+          seasonNumber.setAttribute('disabled', 'disabled')
+        }
+      }
+      refreshSeasonInputState()
+      seasonMode.addEventListener('change', refreshSeasonInputState)
+
+      async function updateExtHint(){
+        try{
+          const res = await fetch('/api/exts')
+          const data = await res.json()
+          if(data.ok){
+            const exts = data.extensions || []
+            const hint = exts.slice(0, 4).join(' / ')
+            extHint.textContent = hint ? `当前可重命名后缀：${hint}` : '当前可重命名后缀：—'
+            if (folderPath) folderPath.setAttribute('placeholder', hint ? `选择或粘贴包含 ${hint} 的目录路径` : '选择或粘贴包含 可重命名后缀 的目录路径')
+          }
+        }catch(e){ /* ignore */ }
+      }
+      updateExtHint()
+
+      function renderSources(){
+        if(!sources || sources.length === 0){
+          sourcesList.innerHTML = '<div class="text-sm text-gray-400 px-3 py-2">未选择来源</div>'
+          return
+        }
+        sourcesList.innerHTML = sources.map((p,idx)=> `
+          <div class=\"flex items-center justify-between gap-3 px-3 py-2\">
+            <div class=\"flex-1 min-w-0\">
+              <div class=\"truncate\" title=\"${p}\">${p}</div>
+            </div>
+            <div class=\"shrink-0 flex items-center gap-2\">
+              <button data-idx=\"${idx}\" class=\"remove-source px-2 py-1 text-sm rounded bg-gray-100 hover:bg-gray-200\">移除</button>
+            </div>
+          </div>`).join('')
+        sourcesList.querySelectorAll('.remove-source').forEach(btn=>{
+          btn.addEventListener('click',()=>{
+            const i = Number(btn.getAttribute('data-idx'))
+            sources.splice(i,1)
+            renderSources()
+            schedulePreview()
+          })
+        })
+        saveState()
+      }
+
+      btnChooseDir.addEventListener('click', async () => {
+        btnChooseDir.disabled = true
+        btnChooseDir.textContent = '打开中...'
+        try {
+          const res = await fetch('/api/choose-folder', { method: 'POST' })
+          const data = await res.json()
+          if (data.ok) {
+            if (data.path) sources.push(data.path)
+            renderSources()
+            schedulePreview()
+            if (folderInfo) folderInfo.textContent = data.filesCount != null ? `文件数：${data.filesCount}` : ''
+          } else {
+            // 用户取消不提示，其他情况提示
+            if(!(data.message || '').includes('取消')){
+              notify(data.message || '选择失败', 'warn')
+            }
+          }
+        } catch (e) {
+          notify('无法打开系统选择器：' + e, 'error')
+        } finally {
+          btnChooseDir.disabled = false
+          btnChooseDir.textContent = '选择文件夹'
+        }
+      })
+
+      btnChooseFiles.addEventListener('click', async () => {
+        btnChooseFiles.disabled = true
+        btnChooseFiles.textContent = '打开中...'
+        try {
+          const res = await fetch('/api/choose-files', { method: 'POST' })
+          const data = await res.json()
+          if (data.ok) {
+            (data.sources || []).forEach(p=>{ if(p && !sources.includes(p)) sources.push(p) })
+            renderSources()
+            schedulePreview()
+          } else {
+            if(!(data.message || '').includes('取消')){
+              notify(data.message || '选择失败', 'warn')
+            }
+          }
+        } catch (e) {
+          notify('无法打开系统选择器：' + e, 'error')
+        } finally {
+          btnChooseFiles.disabled = false
+          btnChooseFiles.textContent = '选择文件'
+        }
+      })
+
+      btnAddPath.addEventListener('click', () => {
+        const p = (manualPath.value || '').trim()
+        if (!p) return
+        if (!sources.includes(p)) sources.push(p)
+        manualPath.value = ''
+        renderSources()
+        schedulePreview()
+      })
+
+      btnClearSources.addEventListener('click', () => {
+        sources = []
+        renderSources()
+        schedulePreview()
+      })
+
+      async function refreshPreview(){
+        try {
+          // Skeleton rows
+          tbody.innerHTML = Array.from({length:4}).map(()=>
+            `<tr><td colspan="4" class="px-6 py-4">
+              <div class="skeleton h-4 w-2/3 rounded"></div>
+              <div class="skeleton h-3 w-1/3 rounded mt-2"></div>
+            </td></tr>`
+          ).join('')
+          const payload = {
+            folderPath: folderPath ? folderPath.value.trim() : '',
+            sources,
+            showName: showName.value.trim(),
+            seasonNumber: Number(seasonNumber.value || 1),
+            seasonMode: seasonMode.value,
+            styleKey: styleKey?.value || '',
+            customTemplate: customTemplate?.value || ''
+          }
+          saveState()
+          const res = await fetch('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+          const data = await res.json()
+          if (!data.ok) {
+            notify(data.message || '预览失败', 'error')
+            return
+          }
+          const items = data.items || []
+          const seasons = (data.detectedSeasons || []).map(s => `S${String(s).padStart(2,'0')}`).join('、')
+          detectedSeasons.textContent = seasons ? `自动识别季数：${seasons}` : ''
+          if (!items.length) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-5 py-5 text-center text-gray-400">没有可处理的视频文件</td></tr>'
+            btnRename.classList.add('hidden')
+            return
+          }
+          // 分组并渲染
+          const groups = {}
+          items.forEach(it=>{ const d = it.dirPath || '—'; (groups[d] = groups[d] || []).push(it) })
+          function renderRow(item, groupId){
+            const newName = item.newName ? item.newName : '-'
+            const hasAction = item.willRename && newName !== '-'
+            const statusBadge = item.willRename
+              ? '<span class="badge badge-success">将重命名</span>'
+              : (item.reason ? `<span class=\"badge badge-warn\">${item.reason}</span>` : '<span class="badge badge-neutral">无需更改</span>')
+            const status = hasAction
+              ? `<div class=\"flex items-center gap-3\">${statusBadge}<button data-role=\"skip\" class=\"text-gray-500 hover:text-gray-800 underline decoration-dotted text-sm\">设为跳过</button></div>`
+              : statusBadge
+            let seasonTag = '-'
+            if (newName !== '-') {
+              const m = newName.match(/\sS(\d{2})E/)
+              seasonTag = m ? m[1] : '-'
+            }
+            const fromBadge = item.seasonFrom === 'auto'
+              ? '<span class="text-xs px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">自动</span>'
+              : '<span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">固定</span>'
+            const dir = item.dirPath ? `<div class=\"text-xs text-gray-500 mt-1 max-w-[380px] truncate\" title=\"${item.dirPath}\">${item.dirPath}</div>` : ''
+            return `<tr class="row-appear" data-old="${item.oldName}" data-dir="${item.dirPath || ''}" data-group="${groupId}">
+              <td class="px-6 py-4">
+                <div>${item.oldName}</div>
+                ${dir}
+              </td>
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-3">
+                  <input data-role="newname" type="text" value="${newName}" class="w-full max-w-[560px] rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 h-11 px-4 text-base" />
+                </div>
+              </td>
+              <td class="px-6 py-4">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">S${seasonTag}</span>
+                  ${fromBadge}
+                </div>
+              </td>
+              <td class="px-6 py-4">${status}</td>
+            </tr>`
+          }
+          function renderGroup(dir, list){
+            const id = 'grp_' + encodeURIComponent(dir).replace(/%/g,'_')
+            const label = dir.split('/').pop() || dir
+            return `
+              <tr class="bg-gray-50">
+                <td colspan="4" class="px-6 py-2">
+                  <button class="text-sm text-gray-700 hover:underline" data-role="toggle" data-target="${id}" data-label="${label}">▼ ${label}</button>
+                </td>
+              </tr>
+              ${list.map(it=>renderRow(it, id)).join('')}
+            `
+          }
+          tbody.innerHTML = Object.entries(groups).map(([dir, list])=> renderGroup(dir, list)).join('')
+          requestAnimationFrame(()=>{ document.querySelectorAll('tr.row-appear').forEach(r=> r.classList.add('row-in')) })
+          const willDo = items.some(i => i.willRename)
+          if (willDo) btnRename.classList.remove('hidden')
+          else btnRename.classList.add('hidden')
+          attachRowActionHandlers()
+          tbody.querySelectorAll('button[data-role="toggle"]').forEach(btn=>{
+            btn.addEventListener('click', ()=>{
+              const id = btn.getAttribute('data-target')
+              const label = btn.getAttribute('data-label') || ''
+              if(!id) return
+              const rows = tbody.querySelectorAll(`tr[data-group="${id}"]`)
+              if(!rows.length) return
+              const isVisible = !rows[0].hasAttribute('hidden')
+              if(isVisible){ rows.forEach(r=> r.setAttribute('hidden','')); btn.textContent = '▶ ' + label }
+              else { rows.forEach(r=> r.removeAttribute('hidden')); btn.textContent = '▼ ' + label }
+            })
+          })
+        } catch (e) {
+          notify('预览失败：' + e, 'error')
+        }
+      }
+
+      function renderProgress(counts, dirCounts){
+        const total = counts.total || 0
+        const done = counts.done || 0
+        const processing = counts.processing || 0
+        const pending = counts.pending || 0
+        const percentDone = total ? Math.round(done * 100 / total) : 0
+        const percentProcessing = total ? Math.round(processing * 100 / total) : 0
+        const percentPending = Math.max(0, 100 - percentDone - percentProcessing)
+        const dirHtml = Object.entries(dirCounts || {}).map(([dir, c]) => {
+          const d = c.done||0, p = c.processing||0, w = c.pending||0, t = c.total||0
+          return `<div class=\"text-xs text-gray-600\"><span class=\"font-mono text-gray-700\" title=\"${dir}\">${(dir.split('/').pop()||dir)}</span>：已完成 ${d}，处理中 ${p}，待处理 ${w}（共 ${t}）</div>`
+        }).join('')
+        return `
+        <div class="mt-3">
+          <div class="h-2 w-full bg-gray-100 rounded overflow-hidden flex">
+            <div class="bg-emerald-500" style="width:${percentDone}%"></div>
+            <div class="bg-amber-400" style="width:${percentProcessing}%"></div>
+            <div class="bg-gray-300" style="width:${percentPending}%"></div>
+          </div>
+          <div class="mt-2 text-xs text-gray-600">
+            <span class="mr-3">已完成 ${done}</span>
+            <span class="mr-3">处理中 ${processing}</span>
+            <span>待处理 ${pending}</span>
+          </div>
+          <div class="mt-1 space-y-0.5">${dirHtml}</div>
+        </div>`
+      }
+
+      async function pollJob(jobId){
+        if(!jobId) return
+        try{
+          const res = await fetch(`/api/job/${jobId}`)
+          const data = await res.json()
+          if(!data.ok){ currentJobId = null; saveState(); return }
+          // 统计各目录
+          const dirCounts = {}
+          if(Array.isArray(data.items)){
+            data.items.forEach(it=>{
+              const dir = it.dirPath || '—'
+              dirCounts[dir] = dirCounts[dir] || {pending:0,processing:0,done:0,total:0}
+              dirCounts[dir].total++
+              if(it.status === 'done') dirCounts[dir].done++
+              else if(it.status === 'processing') dirCounts[dir].processing++
+              else dirCounts[dir].pending++
+            })
+          }
+          const progHtml = renderProgress(data.counts, dirCounts)
+          const host = document.getElementById('progressHost')
+          if(host){ host.innerHTML = progHtml; host.setAttribute('aria-live','polite') }
+          if(Array.isArray(data.items)){
+            data.items.forEach(it => {
+              const row = Array.from(tbody.querySelectorAll('tr[data-old]')).find(r => r.getAttribute('data-old') === it.oldName)
+              if(row){
+                const cell = row.children[3]
+                if(cell){
+                  let label = ''
+                  if(it.status === 'done') label = '<span class="badge badge-success">已处理</span>'
+                  else if(it.status === 'processing') label = '<span class="badge badge-warn">处理中</span>'
+                  else if(it.status === 'pending') label = '<span class="badge badge-neutral">待处理</span>'
+                  else label = `<span class="badge badge-error">错误</span>`
+                  cell.innerHTML = label
+                }
+              }
+            })
+          }
+          if(!data.finished){
+            setTimeout(() => pollJob(jobId), 600)
+          } else {
+            btnRename.disabled = false
+            btnRename.textContent = '执行重命名'
+            currentJobId = null
+            saveState()
+          }
+        }catch(e){
+          setTimeout(() => pollJob(jobId), 1200)
+        }
+      }
+
+      btnRename.addEventListener('click', async () => {
+        if (!confirm('确定执行重命名？')) return
+        btnRename.disabled = true
+        btnRename.textContent = '执行中...'
+        try {
+          const tasks = []
+          Array.from(tbody.querySelectorAll('tr[data-old]')).forEach(tr => {
+            const oldName = tr.getAttribute('data-old')
+            const dirPath = tr.getAttribute('data-dir') || ''
+            const op = tr.getAttribute('data-op') === 'skip' ? 'skip' : 'rename'
+            let newName = ''
+            if (op === 'rename') {
+              const input = tr.querySelector('input[data-role="newname"]')
+              newName = input ? input.value.trim() : ''
+            }
+            tasks.push({ oldName, newName, op, dirPath })
+          })
+          const payload = {
+            folderPath: folderPath ? folderPath.value.trim() : '',
+            sources,
+            showName: showName.value.trim(),
+            seasonNumber: Number(seasonNumber.value || 1),
+            seasonMode: seasonMode.value,
+            styleKey: styleKey?.value || '',
+            customTemplate: customTemplate?.value || '',
+            tasks
+          }
+          const res = await fetch('/api/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+          const data = await res.json()
+          if (!data.ok) {
+            notify(data.message || '执行失败', 'error')
+            return
+          }
+          currentJobId = data.jobId
+          // 将所有未标记为 skip 的行设置为“待处理”
+          Array.from(tbody.querySelectorAll('tr[data-old]')).forEach(tr => {
+            if(tr.getAttribute('data-op') !== 'skip'){
+              const cell = tr.children[3]
+              if(cell){ cell.innerHTML = '<span class="text-gray-400">待处理</span>' }
+            }
+          })
+          pollJob(currentJobId)
+          saveState()
+        } catch (e) {
+          notify('执行失败：' + e, 'error')
+        } finally {
+          // 轮询结束后恢复按钮
+        }
+      })
+
+      // 行内操作（跳过/恢复）
+      function attachRowActionHandlers(){
+        if(tbody.__rowActionsBound) return; tbody.__rowActionsBound = true
+        tbody.addEventListener('click', (e)=>{
+          const t = e.target
+          if(!(t instanceof HTMLElement)) return
+          if(t.matches('button[data-role="skip"]')){
+            const tr = t.closest('tr'); if(!tr) return
+            tr.setAttribute('data-op','skip')
+            const cell = tr.children[3]
+            cell.innerHTML = '<div class="flex items-center gap-3"><span class="badge badge-neutral">已跳过</span><button data-role="resume" class="text-emerald-700 hover:text-emerald-800 underline decoration-dotted text-sm">恢复</button></div>'
+          }else if(t.matches('button[data-role="resume"]')){
+            const tr = t.closest('tr'); if(!tr) return
+            tr.removeAttribute('data-op')
+            const cell = tr.children[3]
+            cell.innerHTML = '<div class="flex items-center gap-3"><span class="badge badge-success">将重命名</span><button data-role="skip" class="text-gray-500 hover:text-gray-800 underline decoration-dotted text-sm">设为跳过</button></div>'
+          }
+        })
+      }
+
+      // 恢复状态
+      loadState()
+      ;['input','change'].forEach(ev=>{
+        seasonNumber?.addEventListener(ev, ()=> { saveState() })
+        seasonMode?.addEventListener(ev, ()=> { saveState() })
+        folderPath?.addEventListener(ev, ()=> { saveState() })
+        styleKey?.addEventListener(ev, ()=> { saveState() })
+      })
+      seasonNumber?.addEventListener('blur', ()=> { saveState(); refreshPreview() })
+      seasonMode?.addEventListener('change', ()=> { saveState(); refreshPreview() })
+      styleKey?.addEventListener('change', ()=> { saveState(); refreshPreview() })
+      folderPath?.addEventListener('change', ()=> { saveState(); refreshPreview() })
+      // 自定义模板：仅在离焦或change时刷新
+      customTemplate?.addEventListener('input', ()=> { saveState() })
+      customTemplate?.addEventListener('blur', ()=> { saveState(); refreshPreview() })
+      customTemplate?.addEventListener('change', ()=> { saveState(); refreshPreview() })
+      // 剧名：仅在离焦或change时刷新；输入中只保存
+      showName?.addEventListener('input', ()=> { saveState() })
+      showName?.addEventListener('blur', ()=> { saveState(); refreshPreview() })
+      showName?.addEventListener('change', ()=> { saveState(); refreshPreview() })
+
+      // 初始化样式列表并刷新首屏预览
+      async function initStyles(){
+        try{
+          const res = await fetch('/api/styles')
+          const data = await res.json()
+          if(data.ok){
+            const opts = (data.styles||[]).map(s=>`<option value="${s.key}">${s.name}</option>`).join('')
+            styleKey.innerHTML = opts
+            if(!styleKey.value && data.default) styleKey.value = data.default
+          }
+        }catch(e){ /* ignore */ }
+      }
+      initStyles().then(()=>{ loadState(); refreshPreview(); (function(){ try{ const p=new URLSearchParams(location.search); const jid=p.get('job'); if(jid){ currentJobId = jid; saveState(); pollJob(currentJobId) } }catch(e){} })() })
+
+      // 独立设置页：仅保留风格默认值写入能力（当前页可直接写入）
+      document.addEventListener('click', (e)=>{
+        const target = e.target
+        if(target && target.id === 'btnSettingsSidebar'){
+          e.preventDefault()
+          location.href = '/settings'
+        }
+      })
+      async function setDefaultStyle(){
+        try{
+          const key = styleKey?.value || ''
+          if(!key) return
+          const res = await fetch('/api/styles', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ default: key }) })
+          const data = await res.json()
+          if(!data.ok){ notify(data.message || '设置失败','warn'); return }
+          notify('已设为默认','success')
+        }catch(e){ notify('设置失败','error') }
+      }
+
+      // 手动刷新按钮
+      btnRefresh?.addEventListener('click', () => { refreshPreview() })
+    </script>
+  </body>
+  </html>
+
+

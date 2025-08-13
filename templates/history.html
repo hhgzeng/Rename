@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>历史任务 - OpenRename</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-50 text-gray-900">
+    <div class="min-h-screen flex">
+      <aside class="hidden md:flex md:flex-col w-56 shrink-0 border-r bg-white">
+        <div class="px-4 py-4 text-lg font-semibold">OpenRename</div>
+        <nav class="px-2 pb-4 space-y-1">
+          <a href="/rename" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            <span>重命名</span>
+          </a>
+           <a href="/manage" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5h18v2H3V5zm0 6h18v2H3v-2zm0 6h18v2H3v-2z"/></svg>
+            <span>后缀管理</span>
+          </a>
+          <a href="/settings" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14,12.94a7.43,7.43,0,0,0,.05-.94,7.43,7.43,0,0,0-.05-.94l2.11-1.65a.5.5,0,0,0,.12-.64l-2-3.46a.5.5,0,0,0-.6-.22l-2.49,1a7.28,7.28,0,0,0-1.63-.94l-.38-2.65A.5.5,0,0,0,13.71,2H10.29a.5.5,0,0,0-.49.41L9.42,5.06a7.28,7.28,0,0,0-1.63.94l-2.49-1a.5.5,0,0,0-.6.22l-2,3.46a.5.5,0,0,0,.12.64L4.94,11.06a7.43,7.43,0,0,0-.05.94,7.43,7.43,0,0,0,.05.94L2.83,14.59a.5.5,0,0,0-.12.64l2,3.46a.5.5,0,0,0,.6.22l2.49-1a7.28,7.28,0,0,0,1.63.94l.38,2.65a.5.5,0,0,0,.49.41h3.42a.5.5,0,0,0,.49-.41l.38-2.65a7.28,7.28,0,0,0,1.63-.94l2.49,1a.5.5,0,0,0,.6-.22l2-3.46a.5.5,0,0,0,.12-.64ZM12,15.5A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/></svg>
+            <span>设置</span>
+          </a>
+          <a href="/history" class="w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 text-white transition-colors">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L16 9h5V4l-1.64 1.64A8.96 8.96 0 0 0 13 3Zm-1 5h2v5h-5V11h3V8Z"/></svg>
+            <span>历史任务</span>
+          </a>
+        </nav>
+      </aside>
+      <main class="flex-1">
+        <div class="py-8 px-6">
+          <h1 class="text-2xl font-bold mb-6 text-center">历史任务</h1>
+          <div id="list" class="bg-white rounded-xl shadow-sm divide-y"></div>
+        </div>
+      </main>
+    </div>
+    <script>
+      function fmt(ts){ if(!ts) return '-'; const d = new Date(ts*1000); const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` }
+      async function load(){
+        const res = await fetch('/api/history')
+        const data = await res.json()
+        if(!data.ok) return
+        const arr = data.items || []
+        const html = arr.map(it=>{
+          const c = it.counts || {}; const done=c.done||0, proc=c.processing||0, pend=c.pending||0, err=c.error||0, total=c.total||0
+          const percent = total? Math.round(done*100/total):0
+          return `<div class="p-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm text-gray-600">任务ID：<span class="font-mono">${it.jobId}</span></div>
+                <div class="text-sm text-gray-600">目录：<span class="font-mono" title="${it.folderPath||''}">${(it.folderPath||'—')}</span></div>
+                <div class="text-xs text-gray-500">开始：${fmt(it.createdAt)}；结束：${fmt(it.finishedAt)}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button data-role="replay" data-id="${it.jobId}" class="px-3 py-1.5 text-sm rounded bg-indigo-600 text-white hover:bg-indigo-700">重放</button>
+                <button data-role="delete" data-id="${it.jobId}" class="px-3 py-1.5 text-sm rounded bg-gray-100 hover:bg-gray-200">删除</button>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="h-2 w-full bg-gray-100 rounded overflow-hidden flex"><div class="bg-emerald-500" style="width:${percent}%"></div></div>
+              <div class="mt-1 text-xs text-gray-600">完成 ${done} / 共 ${total}，处理中 ${proc}，待处理 ${pend}，错误 ${err}</div>
+            </div>
+          </div>`
+        }).join('') || '<div class="p-6 text-center text-gray-400">暂无历史任务</div>'
+        const list = document.getElementById('list'); list.innerHTML = html
+        list.querySelectorAll('[data-role="delete"]').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{ const id = btn.getAttribute('data-id'); if(!id) return; const r = await fetch(`/api/history/${id}`, {method:'DELETE'}); const j = await r.json(); if(j.ok) load() })
+        })
+        list.querySelectorAll('[data-role="replay"]').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{
+            const id = btn.getAttribute('data-id'); if(!id) return;
+            const r = await fetch(`/api/history/${id}/replay`, {method:'POST'});
+            const j = await r.json();
+            if(j.ok){ location.href = `/rename?job=${encodeURIComponent(j.jobId)}` }
+          })
+        })
+      }
+      load()
+    </script>
+  </body>
+  </html>
+
+
